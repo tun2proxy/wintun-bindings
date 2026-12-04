@@ -160,7 +160,7 @@ fn main() -> Result<(), BoxError> {
         ts_accuracy: 0,
         snaplen: 65535,
         datalink: pcap_file::DataLink::RAW,
-        ts_resolution: pcap_file::TsResolution::NanoSecond,
+        ts_resolution: pcap_file::pcap::PcapTsResolution::NanoSecond,
         endianness: pcap_file::Endianness::Little,
     };
     let mut writer = pcap_file::pcap::PcapWriter::with_header(file, header)?;
@@ -182,7 +182,8 @@ fn main() -> Result<(), BoxError> {
             packet_count += 1;
             let bytes = packet.bytes_mut();
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
-            let packet = pcap_file::pcap::PcapPacket::new(now, bytes.len() as u32, bytes);
+            let packet = pcap_file::pcap::PcapPacket::new(now, bytes.len() as u32, &bytes[..])
+                .map_err(|err| Error::from(format!("Failed to create pcap packet: {}", err)))?;
             writer
                 .write_packet(&packet)
                 .map_err(|err| Error::from(format!("Failed to write packet to pcap: {}", err)))?;
