@@ -57,31 +57,28 @@ pub type Wintun = Arc<wintun_raw::wintun>;
 
 use std::sync::Arc;
 
-/// Attempts to load the Wintun library from the current directory using the default name "wintun.dll".
-///
-/// Use [`load_from_path`] with an absolute path when more control is needed as to where wintun.dll is
-///
+/// Load wintun.dll beside the executable when signature verification is enabled.
+/// Otherwise use the Windows DLL search order.
 ///
 /// # Safety
-/// This function loads a dll file with the name wintun.dll using the default system search paths.
-/// This is inherently unsafe as a user could simply rename undefined_behavior.dll to wintun.dll
-/// and do nefarious things inside of its DllMain function. In most cases, a regular wintun.dll
-/// file which exports all of the required functions for these bindings to work is loaded. Because
-/// WinTun is a well-written and well-tested library, loading a _normal_ wintun.dll file should be safe.
-/// Hoverer one can never be too cautious when loading a dll file.
-///
-/// For more information see [`libloading`]'s dynamic library safety guarantees: [`libloading`][`libloading::Library::new`]
+/// The caller must trust the search environment and satisfy the safety requirements of [`load_from_path`].
 pub unsafe fn load() -> Result<Wintun, Error> {
-    unsafe { load_from_path("wintun") }
+    #[cfg(feature = "verify_binary_signature")]
+    let path = std::env::current_exe()?.with_file_name("wintun.dll");
+    #[cfg(not(feature = "verify_binary_signature"))]
+    let path = "wintun";
+    unsafe { load_from_path(path) }
 }
 
 /// Attempts to load the Wintun library as a dynamic library from the given path.
 ///
 /// With the `verify_binary_signature` feature, the signature is checked before the file is loaded,
-/// and a relative path is looked up next to the executable, then in the current directory.
+/// and the caller must supply a fully qualified path. A resident module with the same filename is rejected.
 ///
 /// # Safety
-/// This function loads a dll file with the path provided.
+/// The caller must control the DLL directory and its ancestors, prevent concurrent loads of the
+/// same module, and ensure the process activation context and loader configuration cannot redirect
+/// the request. Windows runs DLL initializers before returning the module for identity checks.
 /// This is inherently unsafe as a user could simply rename undefined_behavior.dll to wintun.dll
 /// and do nefarious things inside of its DllMain function. In most cases, a regular wintun.dll
 /// file which exports all of the required functions for these bindings to work is loaded. Because
@@ -94,23 +91,13 @@ where
     P: AsRef<::std::ffi::OsStr>,
 {
     #[cfg(feature = "verify_binary_signature")]
-    let (path2, _locked) = {
-        use verify_binary_signature::{get_signer_name, open_locked, resolve_dll_path, verify_signature};
-        // Ensure the dll file has not been tampered with, before any of its code runs.
-        // The file stays locked until it is loaded, and is loaded by the path that was checked.
-        let abs_path = resolve_dll_path(std::path::Path::new(path.as_ref()))?;
-        let file = open_locked(&abs_path)?;
-        verify_signature(&abs_path, Some(&file))?;
-        let signer_name = get_signer_name(&abs_path)?;
-        let wp = WINTUN_PROVIDER;
-        if signer_name != wp {
-            return Err(format!("Signer \"{}\" not match \"{}\"", signer_name, wp).into());
-        }
-        (abs_path, file)
-    };
+    unsafe {
+        verify_binary_signature::load_verified(std::path::Path::new(path.as_ref()))
+    }
     #[cfg(not(feature = "verify_binary_signature"))]
-    let path2: std::path::PathBuf = path.as_ref().into();
-    unsafe { Ok(Arc::new(wintun_raw::wintun::new(&path2)?)) }
+    unsafe {
+        Ok(Arc::new(wintun_raw::wintun::new(std::path::Path::new(path.as_ref()))?))
+    }
 }
 
 /// Attempts to load the Wintun library from an existing [`libloading::Library`].
@@ -154,4 +141,12 @@ pub fn get_running_driver_version(wintun: &Wintun) -> Result<Version> {
             minor: u16::from_be_bytes([v[2], v[3]]),
         })
     }
+}
+
+#[cfg(all(test, not(feature = "verify_binary_signature")))]
+#[test]
+fn loads_relative_fixture_without_signature_feature() {
+    let path = get_wintun_bin_pattern_path().unwrap();
+    assert!(path.is_relative());
+    unsafe { load_from_path(path) }.unwrap();
 }

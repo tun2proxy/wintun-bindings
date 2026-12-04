@@ -9,7 +9,7 @@ fn main() -> Result<(), wintun_bindings::BoxError> {
     if !std::fs::exists(&dll_path)? {
         dll_path = "wintun.dll".into();
     }
-    let wintun = unsafe { wintun_bindings::load_from_path(dll_path)? };
+    let wintun = unsafe { wintun_bindings::load_from_path(dll_path.canonicalize()?)? };
 
     let version = wintun_bindings::get_running_driver_version(&wintun);
     log::info!("Using wintun version: {:?}", version);

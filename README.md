@@ -24,7 +24,7 @@ adapter. Start a session with [`Adapter::start_session`].
 //Must be run as Administrator because we create network adapters
 //Load the wintun dll file so that we can call the underlying C functions
 //Unsafe because we are loading an arbitrary dll file
-let wintun = unsafe { wintun_bindings::load_from_path("path/to/wintun.dll") }
+let wintun = unsafe { wintun_bindings::load_from_path(r"C:\Program Files\MyApp\wintun.dll") }
     .expect("Failed to load wintun dll");
 
 //Try to open an adapter with the name "Demo"
@@ -75,7 +75,7 @@ file.
   debugging packet issues because unsent packets that are dropped without being sent hold up
   wintun's internal ring buffer.
 
-- `verify_binary_signature`: Verifies the signature of the wintun dll file before loading it.
+- `verify_binary_signature`: Requires a fully qualified DLL path and checks its signature before loading. With this feature, `load()` selects `wintun.dll` beside the executable. See the loader safety requirements in the API documentation.
 
 - `async`: Enables async support for the library.
   Just add `async` feature to your `Cargo.toml`:
