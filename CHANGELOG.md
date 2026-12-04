@@ -3,6 +3,10 @@
 This format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- With `verify_binary_signature`, `load_from_path` requires a fully qualified path and `load()` selects the executable's sibling `wintun.dll`. Loading fails if a module of the same name is already resident or application-local DLL redirection is detected.
+
 ## [0.4.0] - 2024-01-12
 
 ## Added

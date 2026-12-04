@@ -69,7 +69,7 @@ fn main() -> Result<(), BoxError> {
     if !std::fs::exists(&dll_path)? {
         dll_path = "wintun.dll".into();
     }
-    let wintun = unsafe { wintun_bindings::load_from_path(dll_path)? };
+    let wintun = unsafe { wintun_bindings::load_from_path(dll_path.canonicalize()?)? };
 
     let adapter = match wintun_bindings::Adapter::open(&wintun, "Demo") {
         Ok(a) => a,
