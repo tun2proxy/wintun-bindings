@@ -69,6 +69,18 @@ let _ = session.shutdown();
 See `examples/wireshark.rs` for a more complete example that writes received packets to a pcap
 file.
 
+## Building examples
+
+For builds started in this repository, Cargo copies the Wintun DLL matching the target
+architecture into `target/<profile>/examples/wintun.dll` (including `target/<triple>/<profile>/examples`
+for explicit cross-target builds).
+
+```powershell
+cargo build --examples --features async
+```
+
+This copy step is not performed when `wintun-bindings` is built as a dependency of another crate.
+
 ## Features
 
 - `panic_on_unsent_packets`: Panics if a send packet is dropped without being sent. Useful for

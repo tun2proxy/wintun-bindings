@@ -3,3 +3,6 @@
 # target = ["aarch64-pc-windows-msvc"]
 # target = ["i586-pc-windows-msvc"]
 # target = ["i686-pc-windows-msvc"]
+
+[env]
+WINTUN_BINDINGS_PRIMARY_PACKAGE = "1"
